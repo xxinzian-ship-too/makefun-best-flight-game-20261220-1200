@@ -47,7 +47,7 @@ export const STALL_SPEED = 55;
 export const GRAVITY = 140;
 export const LIFT_COEFF = 0.0042;
 export const DRAG_COEFF = 0.00035;
-export const TURN_RATE = 1.9;
+export const TURN_RATE = 1.9; // tuned dec21: responsive but not twitchy
 
 export function liftFor(speed: number, bank: number): number {
   const base = LIFT_COEFF * speed * speed;
