@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Aurora Mail Run</title>
+<style>html,body{margin:0;background:#071226;height:100%;overflow:hidden}canvas{display:block;margin:auto;background:#0a1a33}</style></head>
+<body><canvas id="c" width="1280" height="720"></canvas>
+<script>
+"use strict";
+// Aurora Mail Run: fly the night mail plane through aurora rings over a fjord.
+// Arrow keys / WASD steer, Shift boosts, Space drops a mail parcel on the lit runway.
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=1280,H=720;
+const shot=new URLSearchParams(location.search).get('shot');
+let mode=shot==='play'?'play':shot==='end'?'end':'title';
+let t=shot?2600:0,score=shot==='end'?1840:0,rings=shot==='end'?9:0,parcels=3;
+let px=0,py=0,bank=0,pitch=0,speed=shot?238:0,alt=shot?1240:0,heading=42;
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;
+ if(e.key===' '&&mode==='title'){mode='play';} if(e.key===' '&&mode==='play'&&parcels>0){parcels--;score+=150;}
+ if((e.key==='r'||e.key==='R')&&mode==='end'){mode='play';score=0;rings=0;parcels=3;t=0;}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+let mx=0,my=0;addEventListener('mousemove',e=>{mx=(e.clientX/innerWidth-.5)*2;my=(e.clientY/innerHeight-.5)*2;});
+const stars=Array.from({length:180},(_,i)=>[(i*173)%W,(i*97)%330,1+(i%3)*.6]);
+const peaks=Array.from({length:26},(_,i)=>({o:i/26,h:.25+((i*37)%50)/90,s:i%2?1:-1}));
+function lerp(a,b,k){return a+(b-a)*k}
+function sky(){
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#050d24');g.addColorStop(.55,'#12315e');g.addColorStop(1,'#7a4a63');
+ x.fillStyle=g;x.fillRect(0,0,W,H);
+ for(const s of stars){x.fillStyle='rgba(255,255,255,.85)';x.fillRect(s[0],s[1],s[2],s[2]);}
+ // aurora ribbons
+ for(let band=0;band<3;band++){x.beginPath();
+  for(let i=0;i<=40;i++){const px2=i/40*W,py2=70+band*46+Math.sin(i*.45+t*.0006+band)*34+Math.sin(i*.13-t*.0003)*18;
+   i?x.lineTo(px2,py2):x.moveTo(px2,py2);}
+  x.strokeStyle=['rgba(80,255,190,.34)','rgba(90,200,255,.26)','rgba(190,120,255,.20)'][band];
+  x.lineWidth=26-band*6;x.stroke();}
+ x.fillStyle='#f6ead0';x.beginPath();x.arc(1120,92,34,0,7);x.fill();
+ x.fillStyle='#12315e';x.beginPath();x.arc(1104,84,30,0,7);x.fill();
+}
+function terrain(){
+ const horizon=430+pitch*40;
+ // fjord water
+ const g=x.createLinearGradient(0,horizon,0,H);g.addColorStop(0,'#1c4a6e');g.addColorStop(1,'#0a2748');
+ x.fillStyle=g;x.fillRect(0,horizon,W,H-horizon);
+ x.strokeStyle='rgba(150,220,255,.35)';x.lineWidth=2;
+ for(let i=0;i<14;i++){const y=horizon+18+i*i*1.55+((t*.09+i*37)%16);x.beginPath();
+  x.moveTo(W/2-((y-horizon)*1.9)-px*60,y);x.lineTo(W/2+((y-horizon)*1.9)-px*60,y);x.stroke();}
+ // snowy peaks both sides, scrolling toward viewer
+ for(const p of peaks){const z=((p.o+t*.000045)%1),sc=.25+z*z*2.6;
+  const bx=W/2+p.s*(150+z*620)-px*90,by=horizon+10+z*230,bw=210*sc,bh=190*p.h*sc;
+  x.fillStyle=z>.75?'#28456e':'#1b3358';x.beginPath();
+  x.moveTo(bx-bw/2,by);x.lineTo(bx,by-bh);x.lineTo(bx+bw/2,by);x.closePath();x.fill();
+  x.fillStyle='#eaf4ff';x.beginPath();x.moveTo(bx-bw*.16,by-bh*.68);x.lineTo(bx,by-bh);x.lineTo(bx+bw*.16,by-bh*.68);
+  x.lineTo(bx+bw*.05,by-bh*.56);x.lineTo(bx-bw*.05,by-bh*.62);x.closePath();x.fill();
+  x.fillStyle='rgba(255,205,120,.9)';
+  for(let i=0;i<4;i++)x.fillRect(bx-bw*.3+((i*53)%Math.max(10,bw*.6)),by-8-((i*29)%40)*sc,3,3);}
+ // lit runway ahead on the shore
+ const rx=W/2-px*120,ry=horizon+150;
+ x.fillStyle='#20242c';x.beginPath();x.moveTo(rx-16,ry);x.lineTo(rx+16,ry);x.lineTo(rx+95,H);x.lineTo(rx-95,H);x.closePath();x.fill();
+ x.strokeStyle='#ffd98a';x.lineWidth=3;x.setLineDash([16,14]);x.beginPath();x.moveTo(rx,ry);x.lineTo(rx,H);x.stroke();x.setLineDash([]);
+ for(let i=0;i<7;i++){const y=ry+i*24,w2=18+i*13;x.fillStyle='#ffe9a8';
+  x.beginPath();x.arc(rx-w2,y,3.4,0,7);x.arc(rx+w2,y,3.4,0,7);x.fill();}
+}
+function ring(){
+ const z=((t*.00011)%1),sc=.25+z*2.2,rx=W/2+Math.sin(t*.0004)*180-px*140,ry=300+Math.cos(t*.0005)*60-py*60;
+ x.strokeStyle='rgba(255,190,80,.95)';x.lineWidth=7*sc;x.beginPath();x.arc(rx,ry,54*sc,0,7);x.stroke();
+ x.strokeStyle='rgba(255,240,200,.8)';x.lineWidth=2*sc;x.beginPath();x.arc(rx,ry,44*sc,0,7);x.stroke();
+ if(z>.97&&mode==='play'&&!ring.hit){ring.hit=1;rings++;score+=120;}
+ if(z<.1)ring.hit=0;
+}
+function plane(){
+ const cx=W/2+px*70,cy=520+py*36;
+ x.save();x.translate(cx,cy);x.rotate(bank*.38);
+ // wings
+ x.fillStyle='#c8452c';x.beginPath();x.moveTo(-215,26);x.lineTo(-38,-6);x.lineTo(38,-6);x.lineTo(215,26);x.lineTo(196,44);x.lineTo(-196,44);x.closePath();x.fill();
+ x.fillStyle='#e8e2d4';x.fillRect(-215,24,58,9);x.fillRect(157,24,58,9);
+ // tail
+ x.fillStyle='#a83a26';x.beginPath();x.moveTo(-64,86);x.lineTo(0,58);x.lineTo(64,86);x.lineTo(52,98);x.lineTo(-52,98);x.closePath();x.fill();
+ x.fillStyle='#c8452c';x.beginPath();x.moveTo(-8,92);x.lineTo(0,44);x.lineTo(10,92);x.closePath();x.fill();
+ // fuselage
+ const g=x.createLinearGradient(-34,0,34,0);g.addColorStop(0,'#8c2f20');g.addColorStop(.5,'#e0583a');g.addColorStop(1,'#8c2f20');
+ x.fillStyle=g;x.beginPath();x.ellipse(0,42,35,78,0,0,7);x.fill();
+ x.fillStyle='#f3ead8';x.beginPath();x.ellipse(0,6,30,34,0,0,7);x.fill();
+ // canopy + pilot silhouette
+ x.fillStyle='#9fd8ef';x.beginPath();x.ellipse(0,22,19,27,0,0,7);x.fill();
+ x.fillStyle='#274156';x.beginPath();x.arc(0,16,9,0,7);x.fill();x.fillRect(-10,24,20,16);
+ x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=3;x.beginPath();x.arc(-6,14,13,3.4,5.2);x.stroke();
+ // mail sacks + lights
+ x.fillStyle='#d9b878';x.fillRect(-30,58,18,22);x.fillRect(12,58,18,22);
+ x.fillStyle='#ff5a4a';x.beginPath();x.arc(-212,30,5,0,7);x.fill();
+ x.fillStyle='#5aff8a';x.beginPath();x.arc(212,30,5,0,7);x.fill();
+ x.fillStyle='#fff3c4';x.beginPath();x.arc(0,112,4,0,7);x.fill();
+ x.restore();
+}
+function hud(){
+ x.fillStyle='rgba(4,14,30,.62)';x.fillRect(18,18,330,118);x.fillRect(W-348,18,330,118);
+ x.strokeStyle='rgba(140,220,255,.55)';x.strokeRect(18,18,330,118);x.strokeRect(W-348,18,330,118);
+ x.fillStyle='#bfe9ff';x.font='bold 21px system-ui';x.fillText('AURORA MAIL RUN',36,50);
+ x.font='19px system-ui';x.fillStyle='#eaf6ff';
+ x.fillText('ALT  '+Math.round(alt)+' ft',36,82);x.fillText('SPD  '+Math.round(speed)+' kt',36,110);
+ x.fillText('HDG  '+String(Math.round((heading+360)%360)).padStart(3,'0')+'°',190,82);
+ x.fillText('PARCELS  '+parcels,190,110);
+ x.fillStyle='#ffe2a0';x.font='bold 22px system-ui';x.fillText('SCORE  '+score,W-330,50);
+ x.font='19px system-ui';x.fillStyle='#eaf6ff';
+ x.fillText('RINGS  '+rings+' / 12',W-330,82);x.fillText('NEXT RING  '+(mode==='play'?'ahead':'—'),W-330,110);
+ // artificial horizon + compass tape
+ x.save();x.translate(W/2,74);x.rotate(-bank*.5);
+ x.fillStyle='#2c6ea8';x.fillRect(-62,-26,124,26);x.fillStyle='#6e4a2c';x.fillRect(-62,0,124,26);
+ x.strokeStyle='#fff';x.beginPath();x.moveTo(-62,0);x.lineTo(62,0);x.stroke();x.restore();
+ x.strokeStyle='#ffd98a';x.lineWidth=3;x.beginPath();x.moveTo(W/2-26,74);x.lineTo(W/2-8,74);x.lineTo(W/2,82);x.lineTo(W/2+8,74);x.lineTo(W/2+26,74);x.stroke();
+}
+function banner(lines){
+ x.fillStyle='rgba(3,10,24,.66)';x.fillRect(0,210,W,270);
+ x.textAlign='center';x.fillStyle='#ffe9b8';x.font='bold 64px system-ui';x.fillText(lines[0],W/2,300);
+ x.fillStyle='#eaf6ff';x.font='25px system-ui';
+ lines.slice(1).forEach((s,i)=>x.fillText(s,W/2,352+i*38));x.textAlign='left';
+}
+function frame(ts){
+ requestAnimationFrame(frame);
+ if(mode==='play'&&!shot){
+  const L=keys.arrowleft||keys.a,R=keys.arrowright||keys.d,U=keys.arrowup||keys.w,D=keys.arrowdown||keys.s;
+  bank=lerp(bank,(R?1:0)-(L?1:0)+mx*.5,.06);pitch=lerp(pitch,(D?1:0)-(U?1:0)+my*.4,.06);
+  px=Math.max(-1.4,Math.min(1.4,px+bank*.012));py=Math.max(-1,Math.min(1,py+pitch*.01));
+  speed=lerp(speed,keys.shift?315:225,.02);alt=Math.max(180,alt-pitch*3.2);heading+=bank*.55;t+=16+speed*.045;
+  if(rings>=12)mode='end';
+ } else if(!shot){t+=8;}
+ sky();terrain();if(mode!=='title')ring();plane();hud();
+ if(mode==='title')banner(['AURORA MAIL RUN','Fly the night mail through 12 aurora rings.','Arrows / WASD steer · Shift boost · Space drop parcel','Press SPACE to take off']);
+ if(mode==='end')banner(['MAIL DELIVERED','Score '+score+' · Rings '+rings+' / 12','The fjord villages get their letters before dawn.','Press R to fly again']);
+}
+requestAnimationFrame(frame);
+</script></body></html>
